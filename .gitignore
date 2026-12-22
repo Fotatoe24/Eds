@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments (rebuild with: python -m venv .venv && .venv\Scripts\pip install -r requirements.txt)
+.venv/
+venv/
+env/
+
+# IDE and tool caches
+.idea/
+.vscode/
+.matplotlib/
+
+# OS files
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Scratch work (presentation builds, manuscript extracts)
+tmp/
+
+# Dataset images: about 323 MB, and some show people. Share them outside git.
+# The folder structure, README and rename manifest are kept.
+dataset/**/*.jpg
+dataset/**/*.jpeg
+dataset/**/*.png
+dataset/**/*.bmp
+dataset/**/*.tif
+dataset/**/*.tiff
+
+# Edge images the app writes on each run. Trained models and
+# training_report.json stay tracked as thesis results.
+output/*.png

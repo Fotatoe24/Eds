@@ -1,0 +1,77 @@
+{
+  "schema_version": 4,
+  "trained_at": "2026-12-22T18:13:00+08:00",
+  "source_dataset": "C:\\Users\\Louis\\Documents\\Edge Detection System\\Edge Detection System\\dataset",
+  "supported_image_count": 1500,
+  "processed_image_count": 1500,
+  "training_image_count": 1200,
+  "validation_image_count": 300,
+  "requested_image_target": 1500,
+  "target_image_count": 1500,
+  "target_count_met": true,
+  "model_type": "three separate logistic-regression pixel classifiers",
+  "pseudo_label_sources": {
+    "Canny": "fixed Canny output (thresholds 100 and 200)",
+    "Sobel": "fixed Sobel output binarized with Otsu thresholding",
+    "Prewitt": "fixed Prewitt output binarized with Otsu thresholding"
+  },
+  "validation_note": "Scores measure agreement and edge-map similarity with each algorithm's generated pseudo-labels, not human ground truth. PSNR is computed across all held-out edge-map pixels; SSIM is averaged per held-out image.",
+  "image_size": 128,
+  "features": [
+    "gray intensity",
+    "absolute horizontal gradient",
+    "absolute vertical gradient",
+    "gradient magnitude"
+  ],
+  "epochs_per_model": 20,
+  "validation_fraction": 0.2,
+  "seed": 2026,
+  "metrics_by_algorithm": {
+    "Canny": {
+      "accuracy": 0.7636574300130209,
+      "precision": 0.2321246769519931,
+      "recall": 0.550201650722191,
+      "f1_score": 0.32650155290576294,
+      "iou": 0.1951011986134082,
+      "true_positive": 281580,
+      "false_positive": 931475,
+      "false_negative": 230196,
+      "true_negative": 3471949,
+      "psnr_db": 6.264580462672501,
+      "psnr_is_infinite": false,
+      "ssim": 0.2987618508520294
+    },
+    "Sobel": {
+      "accuracy": 0.7860099283854166,
+      "precision": 0.4848622896721787,
+      "recall": 0.6343461200122562,
+      "f1_score": 0.5496215173732047,
+      "iou": 0.37895040774307376,
+      "true_positive": 641787,
+      "false_positive": 681861,
+      "false_negative": 369943,
+      "true_negative": 3221609,
+      "psnr_db": 6.696063759172871,
+      "psnr_is_infinite": false,
+      "ssim": 0.34091924879091695
+    },
+    "Prewitt": {
+      "accuracy": 0.79333740234375,
+      "precision": 0.45060886217951224,
+      "recall": 0.6475510277499225,
+      "f1_score": 0.5314203049909539,
+      "iou": 0.361860038509984,
+      "true_positive": 576007,
+      "false_positive": 702279,
+      "false_negative": 313509,
+      "true_negative": 3323405,
+      "psnr_db": 6.847381160254447,
+      "psnr_is_infinite": false,
+      "ssim": 0.36033835387027247
+    }
+  },
+  "skipped_image_count": 0,
+  "model_path": "C:\\Users\\Louis\\Documents\\Edge Detection System\\Edge Detection System\\output\\trained_algorithm_models.npz",
+  "report_path": "C:\\Users\\Louis\\Documents\\Edge Detection System\\Edge Detection System\\output\\training_report.json",
+  "skipped_images": []
+}

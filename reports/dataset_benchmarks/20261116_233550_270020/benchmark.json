@@ -1,0 +1,21 @@
+{
+  "created_at": "2026-11-16T23:36:29+08:00",
+  "dataset_folder": "C:\\Users\\Acer\\Documents\\FInal Thesis Project\\Edge Detection System\\dataset\\colored_low_light_images",
+  "supported_image_count": 974,
+  "processed_image_count": 974,
+  "failed_image_count": 0,
+  "target_image_count": 974,
+  "target_count_met": true,
+  "algorithms": [
+    "Canny",
+    "Sobel",
+    "Prewitt"
+  ],
+  "measurements": [
+    "detector runtime",
+    "edge pixel count",
+    "edge pixel density"
+  ],
+  "limitations": "This is a benchmark of fixed Canny, Sobel, and Prewitt operators. It does not train a machine-learning model or measure edge accuracy.",
+  "failed_images": []
+}

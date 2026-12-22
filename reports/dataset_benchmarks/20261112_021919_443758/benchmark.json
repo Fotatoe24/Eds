@@ -1,0 +1,21 @@
+{
+  "created_at": "2026-11-12T02:19:23+08:00",
+  "dataset_folder": "C:\\Users\\Acer\\Documents\\FInal Thesis Project\\Edge Detection System\\dataset\\already_low_light_grayscale_images",
+  "supported_image_count": 468,
+  "processed_image_count": 468,
+  "failed_image_count": 0,
+  "target_image_count": 1500,
+  "target_count_met": false,
+  "algorithms": [
+    "Canny",
+    "Sobel",
+    "Prewitt"
+  ],
+  "measurements": [
+    "detector runtime",
+    "edge pixel count",
+    "edge pixel density"
+  ],
+  "limitations": "This is a benchmark of fixed Canny, Sobel, and Prewitt operators. It does not train a machine-learning model or measure edge accuracy.",
+  "failed_images": []
+}
