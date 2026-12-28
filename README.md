@@ -1,28 +1,68 @@
-# Edge Detection Evaluation System
+# Low-Light Edge Detection System
 
-## Setup and run
+A desktop app that compares the Canny, Sobel and Prewitt edge detectors on low-light images. It scores each detector against the human-drawn edges of the BSDS500 dataset.
 
-Start the application by double-clicking `run_system.bat`, or use the project's Python environment to start `main.py`.
+## Setup
 
-## Image processing
+1. Install Python 3.11.
+2. In the project folder, create the environment and install the packages:
 
-1. Choose Colored Low-Light Image or Already Low-Light Grayscale Image, then select an image.
-2. Review the preprocessing stages.
-3. Run Canny, Sobel, or Prewitt, or compare all three detectors.
-4. Open Evaluation to train the model, review validation metrics, or run the original dataset runtime benchmark.
+   ```bat
+   python -m venv .venv
+   .venv\Scripts\pip install -r requirements.txt
+   ```
 
-Colored inputs follow grayscale conversion → resize to 512 × 512 → Gaussian blur (5 × 5) → histogram equalization. Already-grayscale images keep their original pixels and dimensions by default. The optional preprocessing setting applies the remaining stages to a copy. The uploaded file is never overwritten.
+3. Start the app by double-clicking `run_system.bat`, or run `.venv\Scripts\python main.py`.
 
-## Model training and evaluation
+## Single-image use
 
-In the Evaluation page, choose the image folder and select **Train all 3 + evaluate**. The app trains three separate compact pixel classifiers: one learns Canny's outputs, one learns Sobel's, and one learns Prewitt's. Each classifier is fit on 80% of the images; the remaining 20% are held out by image for validation. The classifier weights are saved to `output/trained_algorithm_models.npz` and the metrics and protocol are saved to `output/training_report.json`. These classifiers are not added to the Edge Detection algorithm choices.
+1. Click **Choose image**. The app detects whether the image is colored or grayscale.
+2. **1 · Image Preprocessing** shows each step: grayscale → Gaussian blur (5 × 5) → histogram equalization. A grayscale image skips only the conversion. The image keeps its original size, and the file is never overwritten.
+3. On **2 · Edge Detection**, click **Run selected** or **Compare all algorithms**. The edge maps are saved to `output/`.
+4. **3 · Evaluation** shows runtime and edge density for the image. These are not accuracy scores.
 
-There are no human-annotated edge masks in the current dataset. Each teacher operator supplies its own pseudo-labels: fixed-threshold Canny edges, Otsu-binarized Sobel output, and Otsu-binarized Prewitt output. Accuracy, Precision, Recall, F1-Score, and IoU describe each classifier's agreement with its corresponding generated labels on held-out images. PSNR and SSIM also compare each predicted edge map with that pseudo-label: PSNR uses the pooled 8-bit pixel error, while SSIM is averaged across held-out images. These are proxy scores, not ground-truth edge accuracy. An exact edge-map match has infinite PSNR, shown as `∞ (exact)` in the app and represented by `null` plus `psnr_is_infinite: true` in the JSON report.
+## Get BSDS500
 
-The project dataset contains 1,500 supported source images: 974 colored and 526 grayscale. The image target follows the selected folder, so training and Dataset Benchmark show 974 for `colored_low_light_images` and 526 for `already_low_light_grayscale_images`. Selecting the parent collection gives a combined target of 1,500.
+1. Open <https://github.com/BIDS/BSDS500> and choose **Code → Download ZIP**. It mirrors the [official Berkeley dataset](https://www2.eecs.berkeley.edu/Research/Projects/CS/vision/grouping/resources.html).
+2. Extract it into `dataset/BSDS500/`. Git ignores this folder.
+3. In the app, select the inner `BSDS500/data` folder, the one that holds `images` and `groundTruth`.
 
-## Dataset benchmark
+## Run the thesis evaluation
 
-The original Evaluation-page benchmark processes supported JPG, PNG, BMP, and TIFF images in the selected folder and its subfolders. It records detector runtime, edge-pixel count, and edge-pixel density per image, plus mean and median runtime by detector. Benchmark reports are saved in `reports/dataset_benchmarks/`. This benchmark measures speed and output size, not accuracy.
+On **3 · Evaluation**:
 
-See [DEFENSE_ACCURACY_GUIDE.md](DEFENSE_ACCURACY_GUIDE.md) for concise panel wording and metric definitions.
+1. Click **Choose BSDS500 folder**. The app shows how many scenes it found, or why the folder is wrong.
+2. Click **Quick test (10 scenes)** to check the setup. Its results are marked `TEST RUN ONLY` and must not be used in the thesis.
+3. Click **Run thesis evaluation** for the full run: 500 scenes at 50%, 30% and 15% brightness, 1,500 low-light images. It takes about 15 minutes or more, depending on the computer.
+4. Click **Stop** to cancel a run. Nothing is saved for a stopped run.
+
+### Method
+
+- **Low light:** each image is darkened to 50%, 30% or 15% brightness, and signal-dependent sensor noise is added with a fixed seed, so every run gives the same images.
+- **Same path for every image:** grayscale → low light → Gaussian blur → histogram equalization → detector.
+- **Thresholds:** each detector has one threshold, and all three are tuned the same way (two-fold). The threshold with the best mean F1-score on one half of the scenes is used to score the other half.
+- **Scoring:** edges are thinned to one pixel, then compared with every human annotator. A detected edge counts as correct within 0.0075 of the image diagonal (about 4 pixels).
+- **Statistics:** mean ± SD per image, and a Friedman test with Holm-corrected Wilcoxon tests across scenes.
+
+### Output files
+
+Each run saves a folder in `reports/thesis_evaluation/`. Quick-test folders end in `_TEST_ONLY`, and git ignores them.
+
+| File | Contents |
+| --- | --- |
+| `per_image.csv` | One row per image and detector (4,500 rows for a full run) |
+| `summary.csv` | Mean and SD, overall and by brightness level |
+| `statistical_tests.csv` | Friedman and Holm-corrected Wilcoxon tests |
+| `chapter4_tables.docx` | Editable tables for Chapter 4 |
+| `sample_*.png` | Example figures: low-light inputs, human edges and detector outputs |
+| `protocol.json` | Every setting, the software versions and the computer, for Chapter 3 |
+
+## Tests
+
+```bat
+.venv\Scripts\python -m unittest discover -s tests
+```
+
+## Old evaluation
+
+The earlier classifier-based evaluation, its results and documents are kept in `archive/`. They are not used in the thesis results.

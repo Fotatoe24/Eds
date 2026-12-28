@@ -10,7 +10,7 @@ class ImagePreprocessor:
     DEFAULT_OPTIONS = {
         "low_light_transformation": False,
         "convert_to_grayscale": True,
-        "resize": True,
+        "resize": False,
         "noise_reduction": True,
         "histogram_equalization": True
     }
@@ -46,12 +46,10 @@ class ImagePreprocessor:
     def effective_options(cls, image_type, options=None):
         settings = {**cls.DEFAULT_OPTIONS, **(options or {})}
         if image_type in (cls.GRAYSCALE_TYPE, "Already Grayscale"):
-            # Preserve supplied grayscale pixels unless preprocessing is requested.
+            # The image is already grayscale, so only the conversion is skipped.
+            # Blur and equalization are the same for every image.
             settings["convert_to_grayscale"] = False
             settings["low_light_transformation"] = False
-            if not settings.get("preprocess_grayscale", False):
-                for key in ("resize", "noise_reduction", "histogram_equalization"):
-                    settings[key] = False
         return settings
 
     # ======================================
@@ -97,6 +95,13 @@ class ImagePreprocessor:
         equalized = self.histogram_equalization(blurred) if options["histogram_equalization"] else blurred.copy()
         return {"original": original, "grayscale": gray, "resized": resized,
                 "blurred": blurred, "equalized": equalized, "options": options}
+
+    # ======================================
+    # Shared Steps (used by the app and the thesis evaluation)
+    # ======================================
+    def prepare_gray(self, gray):
+        """Apply the standard blur and equalization to a grayscale array."""
+        return self.histogram_equalization(self.gaussian_blur(gray))
 
     # ======================================
     # Resize Image

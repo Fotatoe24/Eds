@@ -1,8 +1,9 @@
-# Dataset folders
+# Dataset
 
-- `colored_low_light_images` contains the colored low-light source images.
-- `already_low_light_grayscale_images` contains the grayscale low-light source images.
+**BSDS500 is the thesis dataset.** Download it as described in the main [README](../README.md) and extract it into `dataset/BSDS500/`. In the app, select `dataset/BSDS500/data`, the folder that holds `images` and `groundTruth`. Git ignores this folder.
 
-Current supported-image inventory: 974 colored and 526 grayscale, 1,500 total. Grayscale filenames are numbered sequentially from `grayscale_low_light_0001` through `grayscale_low_light_0526`.
+The evaluation uses all 500 BSDS500 scenes. Each scene is made into three low-light versions (50%, 30% and 15% brightness, with sensor noise), giving 1,500 test images. Each one is scored against the human-drawn edges of its scene.
 
-The training workflow creates pseudo-labels separately with Canny, Sobel, and Prewitt, then fits one small pixel classifier for each algorithm. It uses an image-level 80/20 train/validation split. The displayed Accuracy, Precision, Recall, F1-Score, and IoU compare each classifier with its matching labels. PSNR and SSIM also measure the predicted edge maps' similarity to those labels. These scores do not represent human-ground-truth accuracy. To report human-ground-truth edge accuracy, prepare and review separate reference edge masks.
+## Older image folders
+
+`colored_low_light_images/` and `already_low_light_grayscale_images/` hold the images collected earlier. They have no human-drawn edges, and many of them are duplicates, so **they are no longer used for results**. They can still be opened in the app for single-image demonstrations. Git ignores the image files.

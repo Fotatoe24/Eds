@@ -33,3 +33,8 @@ dataset/**/*.tiff
 # Edge images the app writes on each run. Trained models and
 # training_report.json stay tracked as thesis results.
 output/*.png
+
+# BSDS500 is downloaded separately
+dataset/BSDS500/
+# Quick test runs are not thesis results
+reports/thesis_evaluation/*_TEST_ONLY/
