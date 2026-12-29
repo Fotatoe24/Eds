@@ -2,6 +2,8 @@
 
 A desktop app that compares the Canny, Sobel and Prewitt edge detectors on low-light images. It scores each detector against the human-drawn edges of the BSDS500 dataset.
 
+For step-by-step instructions on using the app, see the [user guide](USER_GUIDE.md).
+
 ## Setup
 
 1. Install Python 3.11 from <https://www.python.org/downloads/>, and tick **Add python.exe to PATH**.
