@@ -1,63 +1,38 @@
-"""
-=========================================================
-Prewitt Edge Detection Module
----------------------------------------------------------
-Thesis Title:
-Comparative Evaluation of Canny, Sobel, and Prewitt
-Edge Detection Algorithms for Low-Light Grayscale Images
-=========================================================
-"""
+"""Prewitt edge detector (3 x 3)."""
+
+import time
 
 import cv2
 import numpy as np
-import time
+
+KERNEL_X = np.array([[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], dtype=np.float32)
+KERNEL_Y = np.array([[1, 1, 1], [0, 0, 0], [-1, -1, -1]], dtype=np.float32)
 
 
 class PrewittEdgeDetector:
 
-    def __init__(self):
-        pass
+    # Default for the app, on the edge strength |gx| + |gy|.
+    DEFAULT_THRESHOLD = 180
 
-    def detect(self, image):
-
+    def detect(self, image, threshold=None):
+        """Return a binary edge map."""
         if image is None:
             raise ValueError("Input image is empty.")
+        threshold = self.DEFAULT_THRESHOLD if threshold is None else threshold
 
         start_time = time.perf_counter()
-
-        # Prewitt kernels
-        kernel_x = np.array([
-            [-1, 0, 1],
-            [-1, 0, 1],
-            [-1, 0, 1]
-        ], dtype=np.float32)
-
-        kernel_y = np.array([
-            [1, 1, 1],
-            [0, 0, 0],
-            [-1, -1, -1]
-        ], dtype=np.float32)
-
-        # Apply filters
-        # Signed gradients retain edges in both intensity directions.
-        grad_x = cv2.filter2D(image, cv2.CV_32F, kernel_x)
-        grad_y = cv2.filter2D(image, cv2.CV_32F, kernel_y)
-
-        abs_x = cv2.convertScaleAbs(grad_x)
-        abs_y = cv2.convertScaleAbs(grad_y)
-
-        edges = cv2.addWeighted(
-            abs_x,
-            0.5,
-            abs_y,
-            0.5,
-            0
-        )
-
+        # Signed 16-bit gradients keep edges in both intensity directions.
+        grad_x = cv2.filter2D(image, cv2.CV_16S, KERNEL_X)
+        grad_y = cv2.filter2D(image, cv2.CV_16S, KERNEL_Y)
+        # Do not cap the gradients at 255: that would hide the strongest
+        # vertical and horizontal edges.
+        strength = cv2.add(np.abs(grad_x), np.abs(grad_y))
+        edges = cv2.compare(strength, threshold, cv2.CMP_GT)
         runtime = time.perf_counter() - start_time
 
         return {
             "image": edges,
             "runtime": runtime,
-            "algorithm": "Prewitt"
+            "algorithm": "Prewitt",
+            "threshold": threshold,
         }

@@ -1,116 +1,138 @@
-"""Binary classification metrics for edge-map evaluation."""
+"""Edge-map scores against human annotations.
+
+Precision and recall follow the idea of the BSDS benchmark: a detected edge
+is correct when a human-drawn edge lies within a small distance of it. The
+distance is 0.0075 of the image diagonal (about 4 pixels for BSDS500).
+"""
 
 import cv2
 import numpy as np
 
+TOLERANCE_FRACTION = 0.0075
 
-def calculate_metrics(predicted_edges, target_edges):
-    """Compute exact-pixel accuracy, precision, recall, F1, and IoU."""
-    predicted = np.asarray(predicted_edges) > 0
-    target = np.asarray(target_edges) > 0
-    if predicted.ndim != 2 or target.ndim != 2:
-        raise ValueError("Edge maps must be two-dimensional.")
-    if predicted.shape != target.shape:
-        raise ValueError("Edge maps must have identical dimensions.")
 
-    true_positive = int(np.count_nonzero(predicted & target))
-    false_positive = int(np.count_nonzero(predicted & ~target))
-    false_negative = int(np.count_nonzero(~predicted & target))
-    true_negative = int(np.count_nonzero(~predicted & ~target))
+def _thinning_tables():
+    """Lookup tables for the two passes of Zhang-Suen thinning."""
+    tables = np.zeros((2, 256), dtype=np.uint8)
+    for code in range(256):
+        # p2..p9: the eight neighbours, clockwise from the top.
+        p = [(code >> bit) & 1 for bit in range(8)]
+        count = sum(p)
+        changes = sum(p[i] == 0 and p[(i + 1) % 8] == 1 for i in range(8))
+        if 2 <= count <= 6 and changes == 1:
+            top, right, bottom, left = p[0], p[2], p[4], p[6]
+            if top * right * bottom == 0 and right * bottom * left == 0:
+                tables[0, code] = 1
+            if top * right * left == 0 and top * bottom * left == 0:
+                tables[1, code] = 1
+    return tables
 
-    predicted_count = true_positive + false_positive
-    target_count = true_positive + false_negative
-    precision = _ratio(true_positive, predicted_count)
-    recall = _ratio(true_positive, target_count)
-    if predicted_count == 0 and target_count > 0:
-        precision = 0.0
-    if target_count == 0 and predicted_count > 0:
-        recall = 0.0
 
-    f1_denominator = precision + recall
-    f1_score = (
-        2 * precision * recall / f1_denominator if f1_denominator else 0.0
+_TABLES = _thinning_tables()
+# Position weights: top=1, top-right=2, right=4, ... clockwise.
+_NEIGHBOURS = np.array([[128, 1, 2], [64, 0, 4], [32, 16, 8]], dtype=np.float32)
+
+
+def thin_edges(edges):
+    """Reduce edges to one-pixel lines (Zhang-Suen)."""
+    current = (np.asarray(edges) > 0).astype(np.uint8)
+    while True:
+        removed = 0
+        for table in _TABLES:
+            code = cv2.filter2D(
+                current, cv2.CV_8U, _NEIGHBOURS, borderType=cv2.BORDER_CONSTANT
+            )
+            remove = cv2.LUT(code, table) & current
+            removed += cv2.countNonZero(remove)
+            current = current - remove
+        if not removed:
+            return current > 0
+
+
+def _near(edges, tolerance):
+    """True where an edge lies within `tolerance` pixels."""
+    if not edges.any():
+        return np.zeros(edges.shape, dtype=bool)
+    distance = cv2.distanceTransform(
+        (~edges).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE
     )
-    union = true_positive + false_positive + false_negative
-    iou = _ratio(true_positive, union)
-    total = true_positive + false_positive + false_negative + true_negative
-
-    return {
-        "accuracy": _ratio(true_positive + true_negative, total),
-        "precision": precision,
-        "recall": recall,
-        "f1_score": f1_score,
-        "iou": iou,
-        "true_positive": true_positive,
-        "false_positive": false_positive,
-        "false_negative": false_negative,
-        "true_negative": true_negative,
-    }
+    return distance <= tolerance
 
 
-def calculate_image_quality_metrics(predicted_edges, target_edges):
-    """Compute PSNR and mean per-image SSIM for binary edge-map pairs.
+class HumanReference:
+    """The human edge maps of one scene, prepared once and reused."""
 
-    Inputs may be one 2D edge map or a stack of maps with shape (N, H, W).
-    Maps are interpreted as binary and compared at an 8-bit intensity range.
-    """
-    predicted = np.asarray(predicted_edges) > 0
-    target = np.asarray(target_edges) > 0
-    if predicted.ndim == 2:
-        predicted = predicted[np.newaxis, ...]
-    if target.ndim == 2:
-        target = target[np.newaxis, ...]
-    if predicted.ndim != 3 or target.ndim != 3:
-        raise ValueError("Edge maps must be two-dimensional or a stack of maps.")
-    if predicted.shape != target.shape:
-        raise ValueError("Predicted and target edge maps must have identical dimensions.")
-    if predicted.shape[0] == 0 or min(predicted.shape[1:]) < 3:
-        raise ValueError("Edge maps must contain at least 3 rows and 3 columns.")
+    def __init__(self, human_maps):
+        if not human_maps:
+            raise ValueError("At least one human edge map is required.")
+        self.maps = [np.asarray(edge_map) > 0 for edge_map in human_maps]
+        height, width = self.maps[0].shape
+        self.tolerance = TOLERANCE_FRACTION * float(np.hypot(height, width))
+        self.any_human_near = _near(np.logical_or.reduce(self.maps), self.tolerance)
+        self.total_human = sum(int(edge_map.sum()) for edge_map in self.maps)
+        self._ssim_parts = [_ssim_parts(edge_map) for edge_map in self.maps]
 
-    predicted_8bit = predicted.astype(np.float64) * 255.0
-    target_8bit = target.astype(np.float64) * 255.0
-    mse = float(np.mean((predicted_8bit - target_8bit) ** 2))
-    psnr_db = float("inf") if mse == 0.0 else 10.0 * np.log10((255.0 ** 2) / mse)
+    def _precision_recall_f1(self, edges):
+        if edges.shape != self.maps[0].shape:
+            raise ValueError("Edge maps must have identical dimensions.")
+        detected_count = int(edges.sum())
 
-    window_size = min(11, *predicted.shape[1:])
-    if window_size % 2 == 0:
-        window_size -= 1
-    ssim_values = [
-        _ssim_8bit(predicted_image, target_image, window_size)
-        for predicted_image, target_image in zip(predicted_8bit, target_8bit)
-    ]
-    return {"psnr_db": float(psnr_db), "ssim": float(np.mean(ssim_values))}
+        # Precision: detected pixels that lie near any annotator's edge.
+        correct = int((edges & self.any_human_near).sum())
+        precision = correct / detected_count if detected_count else 0.0
 
+        # Recall: human-drawn pixels, over all annotators, that were found.
+        detected_near = _near(edges, self.tolerance)
+        found = sum(int((edge_map & detected_near).sum()) for edge_map in self.maps)
+        recall = found / self.total_human if self.total_human else 0.0
 
-def _ssim_8bit(image_a, image_b, window_size):
-    """Return the standard Gaussian-window SSIM mean for two 8-bit maps."""
-    sigma = 1.5
-    mu_a = cv2.GaussianBlur(image_a, (window_size, window_size), sigma)
-    mu_b = cv2.GaussianBlur(image_b, (window_size, window_size), sigma)
-    mu_a_sq = mu_a * mu_a
-    mu_b_sq = mu_b * mu_b
-    mu_ab = mu_a * mu_b
+        total = precision + recall
+        f1 = 2 * precision * recall / total if total else 0.0
+        return precision, recall, f1
 
-    sigma_a_sq = (
-        cv2.GaussianBlur(image_a * image_a, (window_size, window_size), sigma)
-        - mu_a_sq
-    )
-    sigma_b_sq = (
-        cv2.GaussianBlur(image_b * image_b, (window_size, window_size), sigma)
-        - mu_b_sq
-    )
-    sigma_ab = (
-        cv2.GaussianBlur(image_a * image_b, (window_size, window_size), sigma)
-        - mu_ab
-    )
+    def f1(self, detected):
+        """F1-score only. Used when choosing thresholds."""
+        return self._precision_recall_f1(thin_edges(detected))[2]
 
-    c1 = (0.01 * 255.0) ** 2
-    c2 = (0.03 * 255.0) ** 2
-    numerator = (2.0 * mu_ab + c1) * (2.0 * sigma_ab + c2)
-    denominator = (mu_a_sq + mu_b_sq + c1) * (sigma_a_sq + sigma_b_sq + c2)
-    return float(np.mean(numerator / denominator))
+    def score(self, detected):
+        """Score one detected edge map. Edges are thinned first."""
+        edges = thin_edges(detected)
+        precision, recall, f1 = self._precision_recall_f1(edges)
+
+        # PSNR and SSIM: compared with each annotator, then averaged.
+        mismatch = [float(np.mean(edges != edge_map)) for edge_map in self.maps]
+        psnr = float(np.mean([-10 * np.log10(max(m, 1e-10)) for m in mismatch]))
+        own = _ssim_parts(edges)
+        ssim = float(np.mean([_ssim(own, parts) for parts in self._ssim_parts]))
+
+        return {
+            "precision": precision,
+            "recall": recall,
+            "f1_score": f1,
+            "psnr_db": psnr,
+            "ssim": ssim,
+            "edge_pixels_thinned": int(edges.sum()),
+        }
 
 
-def _ratio(numerator, denominator):
-    return numerator / denominator if denominator else 1.0
+def _blur(image):
+    return cv2.GaussianBlur(image, (11, 11), 1.5)
 
+
+def _ssim_parts(edges):
+    image = edges.astype(np.float32)
+    mean = _blur(image)
+    # For a 0/1 image, image * image equals image.
+    return image, mean, mean - mean * mean
+
+
+def _ssim(a, b):
+    """Gaussian-window SSIM (11 x 11, sigma 1.5) for 0/1 edge maps."""
+    image_a, mean_a, var_a = a
+    image_b, mean_b, var_b = b
+    product = mean_a * mean_b
+    covariance = _blur(image_a * image_b) - product
+    c1, c2 = 0.01 ** 2, 0.03 ** 2
+    top = (2 * product + c1) * (2 * covariance + c2)
+    bottom = (mean_a ** 2 + mean_b ** 2 + c1) * (var_a + var_b + c2)
+    return float(np.mean(top / bottom))

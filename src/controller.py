@@ -34,9 +34,7 @@ class EdgeDetectionController:
             image_path, image_type=image_type, options=preprocessing_options
         )
         detector_result = self.algorithms[algorithm].detect(processed)
-        _, edge_image = cv2.threshold(
-            detector_result["image"], 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU
-        )
+        edge_image = detector_result["image"]
         pixel_count = int(edge_image.size)
         edge_pixels = int(np.count_nonzero(edge_image))
         save_path = None

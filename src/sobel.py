@@ -1,67 +1,35 @@
-"""
-=========================================================
-Sobel Edge Detection Module
----------------------------------------------------------
-Thesis Title:
-Comparative Evaluation of Canny, Sobel, and Prewitt
-Edge Detection Algorithms for Low-Light Grayscale Images
-=========================================================
-"""
+"""Sobel edge detector (3 x 3)."""
+
+import time
 
 import cv2
-import time
 import numpy as np
 
 
 class SobelEdgeDetector:
 
-    def __init__(self, kernel_size=3):
-        self.kernel_size = kernel_size
+    # Default for the app, on the edge strength |gx| + |gy|.
+    DEFAULT_THRESHOLD = 260
 
-    # =====================================================
-    # Run Sobel Edge Detection
-    # =====================================================
-
-    def detect(self, image):
-
+    def detect(self, image, threshold=None):
+        """Return a binary edge map."""
         if image is None:
             raise ValueError("Input image is empty.")
+        threshold = self.DEFAULT_THRESHOLD if threshold is None else threshold
 
         start_time = time.perf_counter()
-
-        # Horizontal Gradient
-        grad_x = cv2.Sobel(
-            image,
-            cv2.CV_64F,
-            1,
-            0,
-            ksize=self.kernel_size
-        )
-
-        # Vertical Gradient
-        grad_y = cv2.Sobel(
-            image,
-            cv2.CV_64F,
-            0,
-            1,
-            ksize=self.kernel_size
-        )
-
-        abs_x = cv2.convertScaleAbs(grad_x)
-        abs_y = cv2.convertScaleAbs(grad_y)
-
-        edges = cv2.addWeighted(
-            abs_x,
-            0.5,
-            abs_y,
-            0.5,
-            0
-        )
-
+        # Signed 16-bit gradients keep edges in both intensity directions.
+        grad_x = cv2.Sobel(image, cv2.CV_16S, 1, 0, ksize=3)
+        grad_y = cv2.Sobel(image, cv2.CV_16S, 0, 1, ksize=3)
+        # Do not cap the gradients at 255: that would hide the strongest
+        # vertical and horizontal edges.
+        strength = cv2.add(np.abs(grad_x), np.abs(grad_y))
+        edges = cv2.compare(strength, threshold, cv2.CMP_GT)
         runtime = time.perf_counter() - start_time
 
         return {
             "image": edges,
             "runtime": runtime,
-            "algorithm": "Sobel"
+            "algorithm": "Sobel",
+            "threshold": threshold,
         }

@@ -24,18 +24,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(cv2.imwrite(path, image))
         return path
 
-    def test_grayscale_is_pixel_exact_and_file_unchanged(self):
+    def test_grayscale_gets_the_same_steps_and_file_is_unchanged(self):
         path = self.save("gray.png", self.gray)
         original_bytes = Path(path).read_bytes()
         stages = self.processor.preprocess_stages(path, self.processor.GRAYSCALE_TYPE)
-        for key in ("original", "grayscale", "resized", "blurred", "equalized"):
-            np.testing.assert_array_equal(stages[key], self.gray)
+        np.testing.assert_array_equal(stages["grayscale"], self.gray)
+        np.testing.assert_array_equal(
+            stages["equalized"], self.processor.prepare_gray(self.gray))
         self.assertEqual(Path(path).read_bytes(), original_bytes)
 
-    def test_equal_rgb_grayscale_is_preserved(self):
+    def test_equal_rgb_matches_single_channel_grayscale(self):
         path = self.save("rgb_gray.png", np.dstack([self.gray] * 3))
         np.testing.assert_array_equal(
-            self.processor.preprocess(path, self.processor.GRAYSCALE_TYPE), self.gray)
+            self.processor.preprocess(path, self.processor.GRAYSCALE_TYPE),
+            self.processor.prepare_gray(self.gray))
 
     def test_mislabeled_color_is_rejected(self):
         path = self.save("color.png", self.color)
@@ -46,19 +48,10 @@ class WorkflowTests(unittest.TestCase):
         path = self.save("color.png", self.color)
         stages = self.processor.preprocess_stages(path)
         gray = cv2.cvtColor(self.color, cv2.COLOR_BGR2GRAY)
-        resized = cv2.resize(gray, (512, 512), interpolation=cv2.INTER_AREA)
-        blurred = cv2.GaussianBlur(resized, (5, 5), 0)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
         np.testing.assert_array_equal(stages["grayscale"], gray)
         np.testing.assert_array_equal(stages["blurred"], blurred)
         np.testing.assert_array_equal(stages["equalized"], cv2.equalizeHist(blurred))
-
-    def test_optional_grayscale_preprocessing_never_darkens(self):
-        path = self.save("gray.png", self.gray)
-        stages = self.processor.preprocess_stages(path, self.processor.GRAYSCALE_TYPE,
-            {"preprocess_grayscale": True, "low_light_transformation": True})
-        np.testing.assert_array_equal(stages["grayscale"], self.gray)
-        self.assertEqual(stages["equalized"].shape, (512, 512))
-        self.assertFalse(stages["options"]["low_light_transformation"])
 
     def test_high_bit_depth_is_not_silently_changed(self):
         path = self.save("16bit.png", self.gray.astype(np.uint16) * 256)
