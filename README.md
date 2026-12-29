@@ -4,8 +4,10 @@ A desktop app that compares the Canny, Sobel and Prewitt edge detectors on low-l
 
 ## Setup
 
-1. Install Python 3.11.
-2. In the project folder, create the environment and install the packages:
+1. Install Python 3.11 from <https://www.python.org/downloads/>, and tick **Add python.exe to PATH**.
+2. Double-click `setup.bat`. It creates `.venv` (or rebuilds one copied from another laptop), installs the pinned packages from `requirements.txt`, and runs the tests. It needs internet access to pypi.org; if the network blocks it, turn on a VPN such as Cloudflare WARP for the install only.
+
+   To do the same by hand:
 
    ```bat
    python -m venv .venv
